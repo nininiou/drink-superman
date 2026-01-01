@@ -1,0 +1,20 @@
+{
+  "name": "手搖超人",
+  "short_name": "手搖超人",
+  "start_url": "./handshake-superman-pro.html",
+  "display": "standalone",
+  "background_color": "#e6f4ea",
+  "theme_color": "#6aaed6",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

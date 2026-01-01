@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>手搖超人｜進階模式</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont;
+      background: linear-gradient(180deg, #e6f4ea, #eaf6ff);
+      margin: 0;
+      padding: 16px;
+      color: #2f4f4f;
+    }
+    h1 { text-align: center; color: #6aaed6; margin-bottom: 8px; }
+    .subtitle { text-align:center; font-size:14px; color:#5f9ea0; margin-bottom:16px; }
+
+    .top-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+    }
+
+    .month-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .month-nav button {
+      border: none;
+      background: #cfe9f6;
+      border-radius: 999px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+
+    .calendar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .day {
+      background: white;
+      border-radius: 12px;
+      padding: 6px;
+      min-height: 90px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .day:hover { background:#eef7fb; }
+
+    .modal {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.4);
+      display: none; align-items: center; justify-content: center;
+    }
+    .modal-content {
+      background: white;
+      border-radius: 20px;
+      padding: 16px;
+      width: 92%; max-width: 420px;
+      max-height: 90vh; overflow-y: auto;
+    }
+    label { display:block; margin-top:10px; font-size:13px; }
+    select, input { width:100%; padding:6px; border-radius:8px; border:1px solid #ccc; }
+
+    .stars span { font-size:20px; cursor:pointer; }
+    .stars .active { color: gold; }
+
+    .actions { display:flex; gap:8px; margin-top:14px; }
+    button.primary {
+      flex:1; background:#6aaed6; color:white; border:none;
+      border-radius:12px; padding:10px;
+    }
+    button.secondary {
+      flex:1; background:#e0f2ec; border:none; border-radius:12px; padding:10px;
+    }
+  </style>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#6aaed6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="手搖超人">
+  <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+  <h1>🥤 手搖超人</h1>
+  <div class="subtitle">2026 進階模式 · 喝好喝滿也要有數據</div>
+
+  <div class="top-stats">
+    <div class="card" id="favShop">🏪 最常光顧：-</div>
+    <div class="card" id="favDrink">🥤 最常喝：-</div>
+    <div class="card" id="yearCups">📊 年度杯數：0</div>
+    <div class="card" id="yearCost">💰 年度支出：0</div>
+    <div class="card" id="monthCost">🗓️ 本月支出：0</div>
+  </div>
+
+  <div class="month-nav">
+    <button onclick="changeMonth(-1)">◀</button>
+    <strong id="monthLabel"></strong>
+    <button onclick="changeMonth(1)">▶</button>
+  </div>
+
+  <div class="calendar" id="calendar"></div>
+
+  <div class="modal" id="modal">
+    <div class="modal-content">
+      <h3 id="modalDate"></h3>
+
+      <label>手搖飲名稱 <input id="drinkName"></label>
+      <label>店家名稱 <input id="shopName"></label>
+
+      <label>甜度
+        <select id="sweet">
+          <option>無糖</option><option>一分糖</option><option>微糖</option><option>少糖</option><option>半糖</option><option>固定糖</option>
+        </select>
+      </label>
+
+      <label>冰量
+        <select id="ice">
+          <option>溫</option><option>熱</option><option>去冰</option><option>微冰</option><option>少冰</option><option>正常冰</option><option>冰固定</option>
+        </select>
+      </label>
+
+      <label>評分</label>
+      <div class="stars" id="stars"></div>
+
+      <label>價格 <input type="number" id="price"></label>
+
+      <label>類型
+        <select id="type">
+          <option>純茶類</option><option>果茶類</option><option>特調類</option><option>奶茶類</option><option>咀嚼類</option><option>冬瓜類</option><option>奶蓋類</option><option>咖啡</option>
+        </select>
+      </label>
+
+      <div class="actions">
+        <button class="primary" onclick="saveDrink()">儲存</button>
+        <button class="secondary" onclick="closeModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// PWA Service Worker 註冊
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+
+
+const data = JSON.parse(localStorage.getItem('drinks2026_pro')||'{}');
+let viewYear = 2026;
+let viewMonth = 0;
+let currentDateKey = '';
+let currentRating = 0;
+
+const monthNames = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+
+function changeMonth(diff){ viewMonth += diff; if(viewMonth<0){viewMonth=11}else if(viewMonth>11){viewMonth=0} renderCalendar(); }
+
+function renderCalendar(){
+  const cal=document.getElementById('calendar'); cal.innerHTML='';
+  document.getElementById('monthLabel').innerText=`${viewYear}年 ${monthNames[viewMonth]}`;
+  const days=new Date(viewYear,viewMonth+1,0).getDate();
+  for(let d=1;d<=days;d++){
+    const key=`${viewYear}-${viewMonth+1}-${d}`;
+    const count=(data[key]||[]).length;
+    const div=document.createElement('div'); div.className='day';
+    div.innerHTML=`<strong>${d}</strong><br>${count} 杯`;
+    div.onclick=()=>openModal(key);
+    cal.appendChild(div);
+  }
+  renderStats();
+}
+
+function openModal(key){ currentDateKey=key; currentRating=0; document.getElementById('modalDate').innerText=key; renderStars(); document.getElementById('modal').style.display='flex'; }
+function closeModal(){ document.getElementById('modal').style.display='none'; }
+
+function renderStars(){ const box=document.getElementById('stars'); box.innerHTML=''; const labels=['😵','⭐','⭐⭐','⭐⭐⭐','⭐⭐⭐⭐','⭐⭐⭐⭐⭐']; labels.forEach((l,i)=>{ const s=document.createElement('span'); s.innerText=l; if(i===currentRating) s.classList.add('active'); s.onclick=()=>{currentRating=i; renderStars();}; box.appendChild(s); }); }
+
+function saveDrink(){ if(!data[currentDateKey]) data[currentDateKey]=[]; data[currentDateKey].push({drink:drinkName.value,shop:shopName.value,price:+price.value||0,type:type.value,month:viewMonth}); if(data[currentDateKey].length>2) alert('你今天喝太多了給我克制一點'); localStorage.setItem('drinks2026_pro',JSON.stringify(data)); closeModal(); renderCalendar(); }
+
+function renderStats(){ let shop={},drink={},yearCups=0,yearCost=0,monthCost=0; Object.entries(data).forEach(([k,list])=>{ list.forEach(d=>{ yearCups++; yearCost+=d.price; shop[d.shop]=(shop[d.shop]||0)+1; drink[d.drink]=(drink[d.drink]||0)+1; if(d.month===viewMonth) monthCost+=d.price; }); });
+  const top=(o)=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0]?.[0]||'-';
+  favShop.innerText='🏪 最常光顧：'+top(shop);
+  favDrink.innerText='🥤 最常喝：'+top(drink);
+  yearCups.innerText='📊 年度杯數：'+yearCups;
+  yearCost.innerText='💰 年度支出：'+yearCost;
+  monthCostEl.innerText='🗓️ 本月支出：'+monthCost;
+}
+
+const monthCostEl=document.getElementById('monthCost');
+renderCalendar();
+</script>
+</body>
+</html>
